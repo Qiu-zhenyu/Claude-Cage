@@ -1,0 +1,51 @@
+name: Build Cage iOS unsigned IPA v4
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3c738ffd9313f55da82be6de9696f91dd9c12ca9
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Install UI dependencies
+        run: npm ci --prefix ui
+
+      - name: Build unsigned iOS app (gomobile + xcodebuild)
+        run: bash mobile/build.sh ios
+
+      - name: Package unsigned IPA
+        run: |
+          app=$(find mobile/.build/ios/products -type d -name "CageMobile.app" -path "*iphoneos*" | head -1)
+          test -n "$app" || { echo "ERROR: CageMobile.app not found"; exit 1; }
+          echo "Using app bundle: $app"
+          mkdir -p Payload
+          cp -R "$app" Payload/
+          zip -qry CageMobile-unsigned.ipa Payload
+          ls -lh CageMobile-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CageMobile-unsigned-ipa
+          path: CageMobile-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
