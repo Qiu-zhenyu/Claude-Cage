@@ -1,0 +1,21 @@
+task:
+  name: cage-ios-build
+  macos_instance:
+    image: ghcr.io/cirruslabs/macos-sequoia-xcode:latest
+  env:
+    GOFLAGS: -mod=mod
+  install_script:
+    - brew install go node
+    - go version
+    - node --version
+    - npm ci --prefix ui
+  build_script:
+    - bash mobile/build.sh ios
+  package_script:
+    - app=$(find mobile/.build/ios/products -type d -name "CageMobile.app" -path "*iphoneos*" | head -1)
+    - test -n "$app" || { echo "ERROR: CageMobile.app not found"; exit 1; }
+    - mkdir -p Payload && cp -R "$app" Payload/
+    - zip -qry CageMobile-unsigned.ipa Payload
+    - ls -lh CageMobile-unsigned.ipa
+  ipa_artifacts:
+    path: "CageMobile-unsigned.ipa"
